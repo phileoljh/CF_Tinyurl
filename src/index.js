@@ -1,0 +1,83 @@
+import { template } from './template_html.js';
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    // 1. 回傳首頁 HTML
+    if (request.method === 'GET' && url.pathname === '/') {
+      return new Response(template, {
+        headers: { 'Content-Type': 'text/html;charset=UTF-8' },
+      });
+    }
+
+    // 2. 處理產生短網址的 API
+    if (request.method === 'POST' && url.pathname === '/api/shorten') {
+      try {
+        const { longUrl } = await request.json();
+        
+        // 驗證網址格式 (利用 URL 建構子做基本檢查)
+        new URL(longUrl); 
+
+        // 生成 6 碼隨機字串做為 Slug (短代碼)
+        let slug = generateSlug(6);
+        
+        // 檢查 KV 中是否已存在該短代碼，避免碰撞 (Collision Prevention)
+        let existing = await env.TINY_URL_KV.get(slug);
+        while (existing) {
+          slug = generateSlug(6);
+          existing = await env.TINY_URL_KV.get(slug);
+        }
+
+        // 將短代碼與長網址寫入 KV (不設定過期時間，永久保存)
+        await env.TINY_URL_KV.put(slug, longUrl);
+
+        // 回傳完整的短網址
+        const shortUrl = `${url.protocol}//${url.host}/${slug}`;
+        return new Response(JSON.stringify({ shortUrl, slug }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+
+      } catch (error) {
+        // 若發生錯誤，通常為網址格式不合法或無法解析 JSON
+        return new Response(JSON.stringify({ error: '無效的網址格式' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+    }
+
+    // 3. 處理短網址重新導向 (Redirect)
+    if (request.method === 'GET') {
+      const slug = url.pathname.slice(1); // 取得路徑做為 slug (例如 /aB3dE 變成 aB3dE)
+      
+      if (slug) {
+        // 至 KV 中透過短代碼查詢長網址
+        const longUrl = await env.TINY_URL_KV.get(slug);
+        if (longUrl) {
+          // 找到對應的長網址，執行 302 重新導向 (Redirect)
+          return Response.redirect(longUrl, 302);
+        }
+      }
+      
+      // 查無資料或路徑錯誤，導回首頁
+      return Response.redirect(`${url.protocol}//${url.host}/`, 302);
+    }
+
+    return new Response('Not Found', { status: 404 });
+  },
+};
+
+/**
+ * 產生隨機短代碼的函式 (英數混合)
+ * @param {number} length 代碼長度
+ * @returns {string} 隨機字串
+ */
+function generateSlug(length) {
+  const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  let result = '';
+  for (let i = 0; i < length; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}

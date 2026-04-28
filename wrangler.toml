@@ -1,0 +1,14 @@
+name = "cf-tinyurl"
+main = "src/index.js"
+compatibility_date = "2024-04-28"
+
+# 設定自訂網域 (直接綁定)
+routes = [
+  { pattern = "tinyurl.hihimonitor.win", custom_domain = true }
+]
+
+# 綁定 KV Namespace
+[[kv_namespaces]]
+binding = "TINY_URL_KV"
+# KV ID 將透過指令動態取得後填寫
+id = "9854b743ae1f4d7bbca2954af38c4478"
