@@ -16,3 +16,9 @@ id = "9854b743ae1f4d7bbca2954af38c4478"
 # ── 觀測系統 (Logs) ──
 [observability]
 enabled = true
+
+# ── 環境變數 ──
+[vars]
+# 預設 KV 存活時間 (秒)，31536000 秒為一年
+# DEFAULT_TTL 註解掉或是刪掉，它就會自動恢復成無限期保留了
+# DEFAULT_TTL = 31536000

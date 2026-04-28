@@ -29,8 +29,15 @@ export default {
           existing = await env.TINY_URL_KV.get(slug);
         }
 
-        // 將短代碼與長網址寫入 KV (不設定過期時間，永久保存)
-        await env.TINY_URL_KV.put(slug, longUrl);
+        // 取得 wrangler.toml 設定的預設過期時間 (TTL)，若無設定則預設永久
+        const ttl = env.DEFAULT_TTL ? parseInt(env.DEFAULT_TTL, 10) : null;
+        
+        // 將短代碼與長網址寫入 KV
+        if (ttl && !isNaN(ttl) && ttl >= 60) {
+          await env.TINY_URL_KV.put(slug, longUrl, { expirationTtl: ttl });
+        } else {
+          await env.TINY_URL_KV.put(slug, longUrl);
+        }
 
         // 回傳完整的短網址
         const shortUrl = `${url.protocol}//${url.host}/${slug}`;
