@@ -17,7 +17,15 @@ export default {
         const { longUrl } = await request.json();
         
         // 驗證網址格式 (利用 URL 建構子做基本檢查)
-        new URL(longUrl); 
+        const parsedLongUrl = new URL(longUrl); 
+
+        // 防呆：禁止將本站的短網址再次縮短
+        if (parsedLongUrl.hostname === url.hostname) {
+          return new Response(JSON.stringify({ error: '無法為本站的短網址再次產生短網址' }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
 
         // 生成 6 碼隨機字串做為 Slug (短代碼)
         let slug = generateSlug(6);
@@ -59,6 +67,11 @@ export default {
       const slug = url.pathname.slice(1); // 取得路徑做為 slug (例如 /aB3dE 變成 aB3dE)
       
       if (slug) {
+        // 基本防護：過濾掉非短代碼格式的請求 (防爬蟲掃描，節省 KV 讀取)
+        if (!/^[a-zA-Z0-9]{6}$/.test(slug)) {
+          return new Response('Not Found', { status: 404 });
+        }
+
         // 至 KV 中透過短代碼查詢長網址
         const longUrl = await env.TINY_URL_KV.get(slug);
         if (longUrl) {
