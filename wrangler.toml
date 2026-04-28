@@ -12,3 +12,7 @@ routes = [
 binding = "TINY_URL_KV"
 # KV ID 將透過指令動態取得後填寫
 id = "9854b743ae1f4d7bbca2954af38c4478"
+
+# ── 觀測系統 (Logs) ──
+[observability]
+enabled = true
