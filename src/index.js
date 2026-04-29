@@ -16,13 +16,24 @@ export default {
       try {
         const { longUrl } = await request.json();
         
-        // 驗證網址格式 (利用 URL 建構子做基本檢查)
+        // 驗證網址格式並標準化 (Standardize URL)
         const parsedLongUrl = new URL(longUrl); 
+        const normalizedUrl = parsedLongUrl.toString();
 
         // 防呆：禁止將本站的短網址再次縮短
         if (parsedLongUrl.hostname === url.hostname) {
           return new Response(JSON.stringify({ error: '無法為本站的短網址再次產生短網址' }), {
             status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+
+        // 檢查是否已經縮短過 (反向索引查詢)
+        const reverseKey = `url:${normalizedUrl}`;
+        const existingSlug = await env.TINY_URL_KV.get(reverseKey);
+        if (existingSlug) {
+          const shortUrl = `${url.protocol}//${url.host}/${existingSlug}`;
+          return new Response(JSON.stringify({ shortUrl, slug: existingSlug, isExisting: true }), {
             headers: { 'Content-Type': 'application/json' },
           });
         }
@@ -40,11 +51,13 @@ export default {
         // 取得 wrangler.toml 設定的預設過期時間 (TTL)，若無設定則預設永久
         const ttl = env.DEFAULT_TTL ? parseInt(env.DEFAULT_TTL, 10) : null;
         
-        // 將短代碼與長網址寫入 KV
+        // 將短代碼與長網址寫入 KV (正向與反向索引)
         if (ttl && !isNaN(ttl) && ttl >= 60) {
-          await env.TINY_URL_KV.put(slug, longUrl, { expirationTtl: ttl });
+          await env.TINY_URL_KV.put(slug, normalizedUrl, { expirationTtl: ttl });
+          await env.TINY_URL_KV.put(reverseKey, slug, { expirationTtl: ttl });
         } else {
-          await env.TINY_URL_KV.put(slug, longUrl);
+          await env.TINY_URL_KV.put(slug, normalizedUrl);
+          await env.TINY_URL_KV.put(reverseKey, slug);
         }
 
         // 回傳完整的短網址
