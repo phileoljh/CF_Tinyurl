@@ -4,6 +4,11 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    // 0. 支援 HEAD 請求 (Uptime Monitor 探測專用)
+    if (request.method === 'HEAD') {
+      return new Response(null, { status: 200 });
+    }
+
     // 1. 回傳首頁 HTML
     if (request.method === 'GET' && url.pathname === '/') {
       return new Response(template, {
